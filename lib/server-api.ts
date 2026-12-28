@@ -1,9 +1,9 @@
 import { cookies } from "next/headers";
 
-const API =
-  process.env.BACKEND_URL ||
-  process.env.NEXT_PUBLIC_API_URL ||
-  "http://localhost:8000";
+const API = (process.env.BACKEND_URL || "http://localhost:8000").replace(
+  /\/$/,
+  "",
+);
 
 export async function getFullMedia(type: string, id: string) {
   const cookieStore = await cookies();
