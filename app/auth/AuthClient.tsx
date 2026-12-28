@@ -4,14 +4,13 @@ import { useState, useEffect } from "react";
 import Script from "next/script";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
+import { API } from "@/lib/api";
 
 declare global {
   interface Window {
     google: any;
   }
 }
-
-const API = process.env.NEXT_PUBLIC_API_URL;
 
 export default function AuthClient() {
   const router = useRouter();

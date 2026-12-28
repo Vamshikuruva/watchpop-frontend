@@ -1,5 +1,5 @@
 // front/lib/api.ts
-const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/";
+export const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 /* ----------------------------- */
 /* 🔐 Core Auth-Aware Fetch */

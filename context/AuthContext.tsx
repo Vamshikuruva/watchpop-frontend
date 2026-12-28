@@ -2,9 +2,7 @@
 
 import { createContext, useContext, useEffect, useState } from "react";
 import { setAccessToken, clearAccessToken } from "@/lib/auth";
-import { apiFetch } from "@/lib/api";
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+import { API, apiFetch } from "@/lib/api";
 
 type User = {
   id: string;
@@ -17,7 +15,7 @@ type User = {
 type AuthContextType = {
   user: User | null;
   loading: boolean;
-  login: (token: string) => Promise<void>;
+  login: (token?: string) => Promise<void>;
   logout: () => Promise<void>;
 };
 
@@ -29,21 +27,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   async function restoreSession() {
     try {
-      const refresh = await fetch(`${API_URL}/auth/refresh`, {
+      const refresh = await fetch(`${API}/auth/refresh`, {
         method: "POST",
         credentials: "include",
       });
 
       if (!refresh.ok) {
-        setLoading(false);
+        setUser(null);
         return;
       }
 
-      const data = await refresh.json();
-      setAccessToken(data.access_token);
+      const meRes = await apiFetch("/auth/me");
+      if (!meRes.ok) {
+        setUser(null);
+        return;
+      }
 
-      const meRes = await apiFetch(`/auth/me`);
       const me = await meRes.json();
+      if (!me?.id) {
+        setUser(null);
+        return;
+      }
 
       setUser(me);
     } catch {
@@ -53,17 +57,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
-  async function login(token: string) {
-    setAccessToken(token);
+  async function login(token?: string) {
+    if (token) setAccessToken(token);
 
-    const res = await apiFetch(`/auth/me`);
+    const res = await apiFetch("/auth/me");
+    if (!res.ok) {
+      setUser(null);
+      throw new Error("Failed to fetch user profile");
+    }
+
     const me = await res.json();
+    if (!me?.id) {
+      setUser(null);
+      throw new Error("Invalid user profile response");
+    }
 
     setUser(me);
   }
 
   async function logout() {
-    await fetch(`/auth/logout`, {
+    await fetch(`${API}/auth/logout`, {
       method: "POST",
       credentials: "include",
     });
