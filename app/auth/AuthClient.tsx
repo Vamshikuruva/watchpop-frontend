@@ -23,9 +23,14 @@ export default function AuthClient() {
 
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
 
   const searchParams = useSearchParams();
   const redirect = searchParams.get("redirect") || "/";
+
+  useEffect(() => {
+    router.prefetch(redirect);
+  }, [router, redirect]);
 
   async function handleSubmit() {
     setError(null);
@@ -50,7 +55,7 @@ export default function AuthClient() {
       }
 
       const data = await res.json();
-      await login(data.access_token);
+      await login(data.access_token, data.user);
       router.push(redirect);
     } catch (err: any) {
       setError(err.message);
@@ -67,20 +72,30 @@ export default function AuthClient() {
           client_id:
             "881288169563-1h7o3ocu33tv8f907720ddh6l3n2d6l1.apps.googleusercontent.com",
           callback: async (response: any) => {
-            const res = await fetch(`${API}/auth/google`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              credentials: "include",
-              body: JSON.stringify({
-                token: response.credential,
-              }),
-            });
+            setError(null);
+            setGoogleLoading(true);
+            try {
+              const res = await fetch(`${API}/auth/google`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                credentials: "include",
+                body: JSON.stringify({
+                  token: response.credential,
+                }),
+              });
 
-            if (!res.ok) return;
+              if (!res.ok) {
+                const errData = await res.json().catch(() => null);
+                throw new Error(errData?.detail || "Google sign-in failed");
+              }
 
-            const data = await res.json();
-            await login(data.access_token);
-            router.push(redirect);
+              const data = await res.json();
+              await login(data.access_token, data.user);
+              router.push(redirect);
+            } catch (err: any) {
+              setError(err?.message || "Google sign-in failed");
+              setGoogleLoading(false);
+            }
           },
         });
 
@@ -189,8 +204,17 @@ export default function AuthClient() {
           </div>
 
           {/* Google */}
-          <div className="flex justify-center">
-            <div id="googleBtn" />
+          <div className="flex flex-col items-center gap-2">
+            <div
+              id="googleBtn"
+              className={googleLoading ? "pointer-events-none opacity-40" : ""}
+            />
+            {googleLoading && (
+              <div className="flex items-center gap-2 text-xs text-zinc-400">
+                <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-zinc-600 border-t-zinc-200" />
+                Signing you in…
+              </div>
+            )}
           </div>
         </section>
       </main>

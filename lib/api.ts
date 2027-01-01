@@ -54,7 +54,7 @@ export async function getMovies(params?: Record<string, any>) {
       ).toString()
     : "";
 
-  const res = await apiFetch(`/movies${query}`);
+  const res = await apiFetch(`/movies/${query}`);
 
   if (!res.ok) {
     throw new Error("Failed to fetch movies");
@@ -84,7 +84,7 @@ export async function updateMovie(
 }
 
 export async function addMovie(imdb_id: string, friends_recommended: string[]) {
-  const res = await apiFetch("/movies", {
+  const res = await apiFetch("/movies/", {
     method: "POST",
     body: JSON.stringify({
       imdb_id,
@@ -131,7 +131,7 @@ export async function getSongs(params?: Record<string, any>) {
       ).toString()
     : "";
 
-  const res = await apiFetch(`/songs${query}`);
+  const res = await apiFetch(`/songs/${query}`);
 
   if (!res.ok) {
     throw new Error("Failed to fetch songs");
@@ -141,7 +141,7 @@ export async function getSongs(params?: Record<string, any>) {
 }
 
 export async function addSong(track_id: string, friends_recommended: string[]) {
-  const res = await apiFetch("/songs", {
+  const res = await apiFetch("/songs/", {
     method: "POST",
     body: JSON.stringify({
       track_id,

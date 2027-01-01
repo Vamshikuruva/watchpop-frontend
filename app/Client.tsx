@@ -7,6 +7,7 @@ import { movieToMediaItem, songToMediaItem } from "@/lib/mediaMappers";
 import { MediaItem } from "@/types/media";
 import MediaPoster from "@/components/MediaPoster";
 import { useAuth } from "@/context/AuthContext";
+import { getHomeCache, setHomeCache, HomeStats } from "@/lib/homeCache";
 
 function getStatusLabel(item: MediaItem) {
   if (item.type === "movie") return "Not watched";
@@ -35,24 +36,54 @@ function StatBlock({ value, label }: { value: number; label: string }) {
   );
 }
 
+function StatSkeleton({ label }: { label: string }) {
+  return (
+    <div className="flex flex-col">
+      <div className="h-9 w-12 rounded-md bg-zinc-800 animate-pulse" />
+      <span className="mt-2 text-[11px] uppercase tracking-[0.2em] text-zinc-500">
+        {label}
+      </span>
+    </div>
+  );
+}
+
 export default function Home() {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [searchType, setSearchType] = useState<"movie" | "music">("movie");
-  const [continueItems, setContinueItems] = useState<MediaItem[]>([]);
   const { user, loading } = useAuth();
-  const [stats, setStats] = useState({
-    movies: 0,
-    music: 0,
-    planned: 0,
-  });
+  const initialCache = user ? getHomeCache(user.id) : null;
+  const [continueItems, setContinueItems] = useState<MediaItem[]>(
+    () => initialCache?.continueItems ?? [],
+  );
+  const [stats, setStats] = useState<HomeStats>(
+    () =>
+      initialCache?.stats ?? {
+        movies: 0,
+        music: 0,
+        planned: 0,
+      },
+  );
+  const [dataLoading, setDataLoading] = useState(() => !initialCache);
 
   useEffect(() => {
     if (loading || !user) return;
 
+    const cached = getHomeCache(user.id);
+    if (cached) {
+      setStats(cached.stats);
+      setContinueItems(cached.continueItems);
+      setDataLoading(false);
+    } else {
+      setDataLoading(true);
+    }
+
+    let cancelled = false;
+
     const loadContinue = async () => {
       try {
         const [movies, songs] = await Promise.all([getMovies(), getSongs()]);
+        if (cancelled) return;
 
         const movieItems = movies.map(movieToMediaItem);
         const songItems = songs.map(songToMediaItem);
@@ -68,20 +99,27 @@ export default function Home() {
           )
           .slice(0, 6);
 
-        setContinueItems(unfinished);
-
-        // 👇 NEW: set stats
-        setStats({
+        const nextStats: HomeStats = {
           movies: movieItems.length,
           music: songItems.length,
           planned: items.filter((i) => i.status === "planned").length,
-        });
+        };
+
+        setContinueItems(unfinished);
+        setStats(nextStats);
+        setHomeCache(user.id, nextStats, unfinished);
       } catch (err) {
         console.error("Failed to load continue items", err);
+      } finally {
+        if (!cancelled) setDataLoading(false);
       }
     };
 
     loadContinue();
+
+    return () => {
+      cancelled = true;
+    };
   }, [user, loading]);
 
   return (
@@ -96,9 +134,19 @@ export default function Home() {
 
             {/* Stats */}
             <div className="grid grid-cols-3 gap-12 max-w-lg">
-              <StatBlock value={stats.movies} label="Movies" />
-              <StatBlock value={stats.music} label="Music" />
-              <StatBlock value={stats.planned} label="Planned" />
+              {dataLoading ? (
+                <>
+                  <StatSkeleton label="Movies" />
+                  <StatSkeleton label="Music" />
+                  <StatSkeleton label="Planned" />
+                </>
+              ) : (
+                <>
+                  <StatBlock value={stats.movies} label="Movies" />
+                  <StatBlock value={stats.music} label="Music" />
+                  <StatBlock value={stats.planned} label="Planned" />
+                </>
+              )}
             </div>
           </div>
         </section>
@@ -187,7 +235,22 @@ export default function Home() {
         <section className="mb-12">
           <h2 className="text-l font-semibold text-zinc-100 mb-3">Continue</h2>
 
-          {continueItems.length === 0 ? (
+          {dataLoading ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {Array.from({ length: 3 }).map((_, idx) => (
+                <div
+                  key={idx}
+                  className="flex gap-3 rounded-xl border border-zinc-800 bg-zinc-950 p-3"
+                >
+                  <div className="h-[72px] w-[48px] rounded-md bg-zinc-800 animate-pulse shrink-0" />
+                  <div className="flex flex-1 flex-col gap-2 py-1">
+                    <div className="h-4 w-3/4 rounded bg-zinc-800 animate-pulse" />
+                    <div className="h-3 w-1/2 rounded bg-zinc-800 animate-pulse" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : continueItems.length === 0 ? (
             <p className="text-sm text-zinc-500">
               Nothing unfinished — add something new.
             </p>

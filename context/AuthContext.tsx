@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { setAccessToken, clearAccessToken } from "@/lib/auth";
 import { API, apiFetch } from "@/lib/api";
+import { clearHomeCache } from "@/lib/homeCache";
 
 type User = {
   id: string;
@@ -15,7 +16,7 @@ type User = {
 type AuthContextType = {
   user: User | null;
   loading: boolean;
-  login: (token?: string) => Promise<void>;
+  login: (token?: string, userData?: User) => Promise<void>;
   logout: () => Promise<void>;
 };
 
@@ -27,16 +28,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   async function restoreSession() {
     try {
-      const refresh = await fetch(`${API}/auth/refresh`, {
-        method: "POST",
-        credentials: "include",
-      });
-
-      if (!refresh.ok) {
-        setUser(null);
-        return;
-      }
-
       const meRes = await apiFetch("/auth/me");
       if (!meRes.ok) {
         setUser(null);
@@ -57,8 +48,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
-  async function login(token?: string) {
+  async function login(token?: string, userData?: User) {
     if (token) setAccessToken(token);
+
+    if (userData?.id) {
+      setUser(userData);
+      return;
+    }
 
     const res = await apiFetch("/auth/me");
     if (!res.ok) {
@@ -82,6 +78,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
 
     clearAccessToken();
+    clearHomeCache();
     setUser(null);
   }
 
